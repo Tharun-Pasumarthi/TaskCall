@@ -16,3 +16,4 @@ abstract class AlarmModule {
         alarmSchedulerImpl: AlarmSchedulerImpl
     ): AlarmScheduler
 }
+

@@ -84,3 +84,4 @@ interface TaskDao {
     @Query("UPDATE tasks SET scheduledDate = :newDate, scheduledTime = :newTime, status = :status, snoozeCount = 0, updatedAt = :updatedAt WHERE id = :id")
     suspend fun rescheduleTask(id: Long, newDate: LocalDate, newTime: LocalTime, status: TaskStatus, updatedAt: Long)
 }
+

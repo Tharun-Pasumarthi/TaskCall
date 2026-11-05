@@ -39,3 +39,4 @@ class SnoozeCalculatorTest {
         assertEquals(30, SnoozeCalculator.sanitizeSnoozeMinutes(30))
     }
 }
+

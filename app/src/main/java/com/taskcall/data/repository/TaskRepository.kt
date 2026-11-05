@@ -29,3 +29,4 @@ interface TaskRepository {
     suspend fun rescheduleTask(taskId: Long, newDate: LocalDate, newTime: LocalTime)
     suspend fun updateChecklist(taskId: Long, checklist: List<ChecklistItem>)
 }
+

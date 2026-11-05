@@ -6,3 +6,4 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 class TaskCallCompactWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TaskCallCompactWidget()
 }
+

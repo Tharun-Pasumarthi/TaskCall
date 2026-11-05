@@ -81,3 +81,4 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     snoozeCount = snoozeCount,
     lastReminderTime = lastReminderTime
 )
+

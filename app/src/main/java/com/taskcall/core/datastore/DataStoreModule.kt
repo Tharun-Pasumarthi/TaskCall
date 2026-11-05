@@ -20,3 +20,4 @@ object DataStoreModule {
         return UserPreferencesRepository(context)
     }
 }
+

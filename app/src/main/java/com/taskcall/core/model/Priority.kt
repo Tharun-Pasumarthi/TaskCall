@@ -11,3 +11,4 @@ enum class Priority(val label: String, val level: Int) {
             entries.find { it.level == level } ?: MEDIUM
     }
 }
+

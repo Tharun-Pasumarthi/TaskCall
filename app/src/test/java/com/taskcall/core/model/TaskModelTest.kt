@@ -44,3 +44,4 @@ class TaskModelTest {
         assertTrue(Priority.MEDIUM.level > Priority.LOW.level)
     }
 }
+

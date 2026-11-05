@@ -30,3 +30,4 @@ object SnoozeCalculator {
         return if (requestedMinutes in SNOOZE_OPTIONS_MINUTES) requestedMinutes else 10
     }
 }
+

@@ -8,3 +8,4 @@ interface AlarmScheduler {
     fun snoozeTaskAlarm(taskId: Long, minutes: Int)
     suspend fun rescheduleAllAlarms()
 }
+

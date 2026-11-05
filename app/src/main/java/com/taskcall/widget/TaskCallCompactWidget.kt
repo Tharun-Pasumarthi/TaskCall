@@ -12,6 +12,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -54,7 +55,6 @@ class TaskCallCompactWidget : GlanceAppWidget() {
         val today = LocalDate.now()
         val now = LocalTime.now()
         val nextTasks = repository.getNextUpcomingTasksSync(today, now)
-
         val mainActivityComponent = ComponentName(context, MainActivity::class.java)
 
         provideContent {
@@ -62,7 +62,7 @@ class TaskCallCompactWidget : GlanceAppWidget() {
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .background(Color(0xFF1E293B))
-                    .cornerRadius(16.dp)
+                    .cornerRadius(18.dp)
                     .padding(12.dp)
                     .clickable(actionStartActivity(mainActivityComponent))
             ) {
@@ -152,28 +152,58 @@ class TaskCallCompactWidget : GlanceAppWidget() {
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .background(Color(0xFF334155))
-                .cornerRadius(8.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-                .clickable(
-                    actionStartActivity(
-                        mainActivityComponent,
-                        actionParametersOf(taskIdKey to task.id)
-                    )
-                ),
+                .cornerRadius(10.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Interactive 1-Tap Toggle Checkbox
+            Box(
+                modifier = GlanceModifier
+                    .size(16.dp)
+                    .background(if (task.isCompleted) Color(0xFF10B981) else Color(0xFF1E293B))
+                    .cornerRadius(8.dp)
+                    .clickable(
+                        actionRunCallback<ToggleTaskActionCallback>(
+                            actionParametersOf(ToggleTaskActionCallback.taskIdKey to task.id)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (task.isCompleted) {
+                    Text(
+                        text = "✓",
+                        style = TextStyle(
+                            color = androidx.glance.unit.ColorProvider(Color.White),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = GlanceModifier.width(6.dp))
+
             // Priority stripe
             Box(
                 modifier = GlanceModifier
-                    .width(4.dp)
-                    .height(24.dp)
+                    .width(3.dp)
+                    .height(22.dp)
                     .background(priorityColor)
                     .cornerRadius(2.dp)
             ) {}
 
             Spacer(modifier = GlanceModifier.width(8.dp))
 
-            Column(modifier = GlanceModifier.defaultWeight()) {
+            Column(
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .clickable(
+                        actionStartActivity(
+                            mainActivityComponent,
+                            actionParametersOf(taskIdKey to task.id)
+                        )
+                    )
+            ) {
                 Text(
                     text = task.title,
                     maxLines = 1,

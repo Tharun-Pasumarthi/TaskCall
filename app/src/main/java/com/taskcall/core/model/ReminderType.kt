@@ -9,3 +9,4 @@ enum class ReminderType(val label: String) {
             entries.find { it.name.equals(name, ignoreCase = true) } ?: CALL_STYLE
     }
 }
+

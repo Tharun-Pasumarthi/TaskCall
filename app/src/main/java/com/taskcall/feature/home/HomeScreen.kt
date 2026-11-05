@@ -1,8 +1,16 @@
 package com.taskcall.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,44 +24,58 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.taskcall.core.model.Priority
 import com.taskcall.core.model.Task
 import com.taskcall.core.util.DateTimeUtils
+import com.taskcall.ui.components.CategoryChip
 import com.taskcall.ui.components.EmptyState
 import com.taskcall.ui.components.PriorityBadge
 import com.taskcall.ui.components.TaskCard
 import com.taskcall.ui.theme.CallAcceptGreen
+import com.taskcall.ui.theme.CallSnoozeAmber
 
 @Composable
 fun HomeScreen(
@@ -64,13 +86,21 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
+
+    val filteredTodayTasks = if (selectedCategoryFilter == null) {
+        uiState.todayTasks
+    } else {
+        uiState.todayTasks.filter { it.category.equals(selectedCategoryFilter, ignoreCase = true) }
+    }
 
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onNavigateToCreateTask,
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "Add Task")
             }
@@ -84,8 +114,8 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                // Header: Greeting & Date & Stats button
+                Spacer(modifier = Modifier.height(6.dp))
+                // Contextual Header: Greeting, Date, and Stats Navigation
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -99,7 +129,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = DateTimeUtils.formatDayOfWeek(uiState.currentDate),
+                            text = "${DateTimeUtils.formatDayOfWeek(uiState.currentDate)} • ${uiState.pendingToday} tasks remaining",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -120,28 +150,30 @@ fun HomeScreen(
                 }
             }
 
-            // Next Reminder Card
+            // Next Reminder Interactive Card
             item {
                 AnimatedVisibility(visible = uiState.nextReminderTask != null) {
                     uiState.nextReminderTask?.let { task ->
-                        NextReminderCard(
+                        InteractiveNextReminderCard(
                             task = task,
-                            onClick = { onNavigateToTaskDetail(task.id) }
+                            onClick = { onNavigateToTaskDetail(task.id) },
+                            onQuickComplete = { viewModel.toggleTaskComplete(task) }
                         )
                     }
                 }
             }
 
-            // Daily Progress Card
+            // Interactive Radial Progress & Productivity Overview Card
             item {
-                DailyProgressCard(
+                InteractiveProgressCard(
                     progress = uiState.completionProgress,
                     completed = uiState.completedToday,
-                    total = uiState.totalToday
+                    total = uiState.totalToday,
+                    pending = uiState.pendingToday
                 )
             }
 
-            // Status Metrics Row
+            // 4 Status Metrics Grid
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -165,7 +197,7 @@ fun HomeScreen(
                         icon = Icons.Outlined.Snooze,
                         label = "Snoozed",
                         count = uiState.snoozedToday,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = CallSnoozeAmber,
                         modifier = Modifier.weight(1f)
                     )
                     StatusMetricPill(
@@ -178,12 +210,36 @@ fun HomeScreen(
                 }
             }
 
-            // Today's Tasks Section Header
+            // Interactive Category Filter Bar
+            item {
+                val availableCategories = (listOf("All") + uiState.todayTasks.map { it.category }.distinct())
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    availableCategories.forEach { categoryName ->
+                        val isSelected = (categoryName == "All" && selectedCategoryFilter == null) ||
+                                (selectedCategoryFilter == categoryName)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                selectedCategoryFilter = if (categoryName == "All") null else categoryName
+                            },
+                            label = { Text(categoryName) },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+
+            // Today's Agenda Header
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -193,26 +249,31 @@ fun HomeScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "View Agenda",
+                        text = "View Agenda →",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable(onClick = onNavigateToSchedule)
                     )
                 }
             }
 
-            // Today's Task Items or Empty State
-            if (uiState.todayTasks.isEmpty()) {
+            // Today's Tasks
+            if (filteredTodayTasks.isEmpty()) {
                 item {
                     EmptyState(
-                        title = "No tasks for today",
-                        message = "Your schedule is clear! Create a task to get reminders with call-style alerts.",
+                        title = "No tasks in this view",
+                        message = if (selectedCategoryFilter != null) {
+                            "No tasks in category \"$selectedCategoryFilter\" today."
+                        } else {
+                            "Your schedule is clear! Create a task to get incoming-call reminders."
+                        },
                         actionLabel = "Add a Task",
                         onActionClick = onNavigateToCreateTask
                     )
                 }
             } else {
-                items(uiState.todayTasks, key = { it.id }) { task ->
+                items(filteredTodayTasks, key = { it.id }) { task ->
                     TaskCard(
                         task = task,
                         onClick = { onNavigateToTaskDetail(task.id) },
@@ -229,26 +290,39 @@ fun HomeScreen(
 }
 
 @Composable
-fun NextReminderCard(
+fun InteractiveNextReminderCard(
     task: Task,
     onClick: () -> Unit,
+    onQuickComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val infiniteTransition = rememberInfiniteTransition(label = "radarPulse")
+    val radarScale by infiniteTransition.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "radarScale"
+    )
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(18.dp)
         ) {
+            // Header Badge with Radar Pulse
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -257,7 +331,8 @@ fun NextReminderCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
+                            .scale(radarScale)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
@@ -269,12 +344,13 @@ fun NextReminderCard(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "NEXT REMINDER",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "UPCOMING CALL REMINDER",
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = 0.5.sp
                     )
                 }
 
@@ -282,11 +358,11 @@ fun NextReminderCard(
                     text = DateTimeUtils.formatTimeRemaining(task.scheduledDateTime),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Bold
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = task.title,
@@ -305,80 +381,124 @@ fun NextReminderCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
+            // Action row inside card
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "${DateTimeUtils.formatRelativeDate(task.scheduledDate)} at ${DateTimeUtils.formatTime(task.scheduledTime)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PriorityBadge(priority = task.priority)
+                    CategoryChip(category = task.category)
+                }
 
-                PriorityBadge(priority = task.priority)
+                // Quick Complete Action
+                Button(
+                    onClick = onQuickComplete,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CallAcceptGreen
+                    ),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Done", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
 }
 
 @Composable
-fun DailyProgressCard(
+fun InteractiveProgressCard(
     progress: Float,
     completed: Int,
     total: Int,
+    pending: Int,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Daily Completion",
+                    text = "Today's Focus",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                val motivationalText = when {
+                    total == 0 -> "No tasks scheduled for today"
+                    progress >= 1f -> "🎉 All tasks completed! Great work."
+                    progress >= 0.5f -> "🔥 Over halfway done, keep pushing!"
+                    else -> "⚡ $pending tasks awaiting action"
+                }
                 Text(
-                    text = "$completed of $total completed",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = motivationalText,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "$completed of $total finished",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.width(16.dp))
 
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            // Canvas Radial Donut Indicator
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(74.dp)
+            ) {
+                val primaryColor = MaterialTheme.colorScheme.primary
+                val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
-            Spacer(modifier = Modifier.height(8.dp))
+                Canvas(modifier = Modifier.size(74.dp)) {
+                    val strokeWidth = 8.dp.toPx()
+                    // Background track
+                    drawCircle(
+                        color = trackColor,
+                        style = Stroke(width = strokeWidth)
+                    )
+                    // Progress sweep arc
+                    drawArc(
+                        color = primaryColor,
+                        startAngle = -90f,
+                        sweepAngle = progress * 360f,
+                        useCenter = false,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+                }
 
-            Text(
-                text = "${(progress * 100).toInt()}% of today's tasks completed",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
-            )
+                Text(
+                    text = "${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
@@ -393,21 +513,21 @@ fun StatusMetricPill(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
+                .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = color,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(

@@ -16,3 +16,4 @@ abstract class RepositoryModule {
         taskRepositoryImpl: TaskRepositoryImpl
     ): TaskRepository
 }
+

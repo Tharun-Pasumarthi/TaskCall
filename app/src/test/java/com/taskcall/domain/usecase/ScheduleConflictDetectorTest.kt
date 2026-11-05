@@ -69,3 +69,4 @@ class ScheduleConflictDetectorTest {
         assertEquals(0, conflicts.size)
     }
 }
+

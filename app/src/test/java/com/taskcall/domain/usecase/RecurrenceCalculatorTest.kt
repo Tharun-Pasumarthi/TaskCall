@@ -96,3 +96,4 @@ class RecurrenceCalculatorTest {
         assertEquals(false, nextTask.checklist.first().isDone)
     }
 }
+

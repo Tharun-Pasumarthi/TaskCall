@@ -12,3 +12,4 @@ enum class TaskStatus(val label: String) {
             entries.find { it.name.equals(name, ignoreCase = true) } ?: UPCOMING
     }
 }
+

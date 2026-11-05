@@ -57,3 +57,4 @@ class StatsViewModel @Inject constructor(
         initialValue = StatsUiState(isLoading = true)
     )
 }
+

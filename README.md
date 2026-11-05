@@ -147,3 +147,4 @@ The project includes unit tests for critical business logic:
 - `RecurrenceCalculatorTest`: Tests daily, weekday (Fri -> Mon), weekly, monthly, and custom day calculations, plus recurring task cloning and state resets.
 - `SnoozeCalculatorTest`: Verifies snooze duration math, maximum snooze thresholds, and input sanitization.
 - `ScheduleConflictDetectorTest`: Confirms non-blocking detection of overlapping scheduled tasks on the same calendar day.
+

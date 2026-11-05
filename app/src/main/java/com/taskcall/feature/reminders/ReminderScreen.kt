@@ -30,9 +30,6 @@ import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.taskcall.core.model.Priority
 import com.taskcall.core.model.Task
 import com.taskcall.core.util.DateTimeUtils
 import com.taskcall.domain.usecase.SnoozeCalculator
@@ -61,6 +59,8 @@ import com.taskcall.ui.components.PriorityBadge
 import com.taskcall.ui.theme.CallAcceptGreen
 import com.taskcall.ui.theme.CallDeclineRed
 import com.taskcall.ui.theme.CallSnoozeAmber
+import com.taskcall.ui.theme.PriorityHigh
+import com.taskcall.ui.theme.PriorityUrgent
 
 @Composable
 fun ReminderScreen(
@@ -72,17 +72,33 @@ fun ReminderScreen(
 ) {
     var showSnoozeSheet by remember { mutableStateOf(false) }
 
-    // Pulsing animation for call ring
+    // Pulsing animations for call ripple
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
+    val pulseScale1 by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.25f,
+        targetValue = 1.35f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "scale"
+        label = "scale1"
     )
+    val pulseScale2 by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale2"
+    )
+
+    val auraColor = when (task.priority) {
+        Priority.URGENT -> PriorityUrgent
+        Priority.HIGH -> PriorityHigh
+        Priority.MEDIUM -> Color(0xFF0284C7)
+        Priority.LOW -> CallAcceptGreen
+    }
 
     Box(
         modifier = Modifier
@@ -90,9 +106,9 @@ fun ReminderScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0A0F1D),
-                        Color(0xFF0F172A),
-                        Color(0xFF1E1B4B)
+                        Color(0xFF070B16),
+                        Color(0xFF0D1426),
+                        Color(0xFF171333)
                     )
                 )
             )
@@ -103,42 +119,44 @@ fun ReminderScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Section: Header & Badges
+            // Top Section: Header Badge & Task Identity
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 32.dp)
+                modifier = Modifier.padding(top = 36.dp)
             ) {
+                // Incoming Call Badge Pill
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF1E293B).copy(alpha = 0.8f))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF1E293B).copy(alpha = 0.85f))
+                        .border(1.dp, auraColor.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhoneInTalk,
                         contentDescription = null,
-                        tint = Color(0xFF38BDF8),
+                        tint = auraColor,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "TASKCALL REMINDER",
+                        text = "TASKCALL ALERT",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF38BDF8),
-                        letterSpacing = 1.sp
+                        color = Color.White,
+                        letterSpacing = 1.2.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PriorityBadge(priority = task.priority)
                     CategoryChip(category = task.category)
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
                 Text(
                     text = task.title,
@@ -149,7 +167,7 @@ fun ReminderScreen(
                 )
 
                 if (task.description.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = task.description,
                         style = MaterialTheme.typography.bodyMedium,
@@ -162,60 +180,61 @@ fun ReminderScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Scheduled for ${DateTimeUtils.formatTime(task.scheduledTime)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF38BDF8),
+                    text = "Scheduled: ${DateTimeUtils.formatTime(task.scheduledTime)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = auraColor,
                     fontWeight = FontWeight.SemiBold
                 )
 
                 if (task.snoozeCount > 0) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Snoozed ${task.snoozeCount} times previously",
+                        text = "Previously snoozed ${task.snoozeCount} time(s)",
                         style = MaterialTheme.typography.labelSmall,
                         color = CallSnoozeAmber
                     )
                 }
             }
 
-            // Center: Animated Pulsing Call Avatar
+            // Center: Animated Pulsing Call Avatar with Concentric Ripples
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(160.dp)
+                modifier = Modifier.size(190.dp)
             ) {
-                // Outer ring
+                // Outermost ripple
                 Box(
                     modifier = Modifier
-                        .size(150.dp)
-                        .scale(pulseScale)
+                        .size(180.dp)
+                        .scale(pulseScale2)
                         .clip(CircleShape)
-                        .background(Color(0xFF0284C7).copy(alpha = 0.2f))
+                        .background(auraColor.copy(alpha = 0.12f))
                 )
-                // Mid ring
+                // Mid ripple
                 Box(
                     modifier = Modifier
-                        .size(120.dp)
-                        .scale(pulseScale * 0.95f)
+                        .size(140.dp)
+                        .scale(pulseScale1)
                         .clip(CircleShape)
-                        .background(Color(0xFF0284C7).copy(alpha = 0.35f))
+                        .background(auraColor.copy(alpha = 0.22f))
                 )
-                // Inner button
+                // Core glowing button
                 Box(
                     modifier = Modifier
-                        .size(90.dp)
+                        .size(96.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                                colors = listOf(auraColor, auraColor.copy(alpha = 0.7f))
                             )
-                        ),
+                        )
+                        .border(3.dp, Color.White.copy(alpha = 0.6f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhoneInTalk,
                         contentDescription = "Incoming Alert",
                         tint = Color.White,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(46.dp)
                     )
                 }
             }
@@ -224,20 +243,48 @@ fun ReminderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Secondary actions row: Snooze & Complete
+                // Quick Snooze Pill Buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    listOf(5, 10, 15, 30).forEach { minutes ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF1E293B).copy(alpha = 0.8f))
+                                .border(1.dp, CallSnoozeAmber.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .clickable { onSnooze(minutes) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "+${minutes}m Snooze",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CallSnoozeAmber,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Secondary Row: Complete and Custom Snooze
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp),
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
-                    // Snooze Button
+                    // Snooze Menu Button
                     CallActionCircle(
                         icon = Icons.Default.Snooze,
-                        label = "Snooze",
+                        label = "Snooze Menu",
                         bgColor = CallSnoozeAmber.copy(alpha = 0.25f),
                         iconColor = CallSnoozeAmber,
                         onClick = { showSnoozeSheet = true }
@@ -246,7 +293,7 @@ fun ReminderScreen(
                     // Complete Button
                     CallActionCircle(
                         icon = Icons.Default.Check,
-                        label = "Complete",
+                        label = "Mark Done",
                         bgColor = CallAcceptGreen.copy(alpha = 0.25f),
                         iconColor = CallAcceptGreen,
                         onClick = onComplete
@@ -255,11 +302,11 @@ fun ReminderScreen(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                // Primary Caller Actions: Dismiss (Decline) vs Answer
+                // Primary Incoming Call Buttons: Dismiss vs Answer
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 32.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -362,16 +409,17 @@ private fun CallBigButton(
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(76.dp)
                 .clip(CircleShape)
-                .background(bgColor),
+                .background(bgColor)
+                .border(2.dp, Color.White.copy(alpha = 0.4f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = Color.White,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(36.dp)
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
