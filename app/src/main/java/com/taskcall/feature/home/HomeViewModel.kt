@@ -109,6 +109,17 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun createVoiceTask(task: Task, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            val id = taskRepository.createTask(task)
+            if (task.reminderEnabled) {
+                alarmScheduler.scheduleTaskAlarm(task.copy(id = id))
+            }
+            widgetUpdateHelper.updateAllWidgets()
+            onDone()
+        }
+    }
+
     private fun getGreeting(): String {
         return when (LocalTime.now().hour) {
             in 5..11 -> "Good morning"

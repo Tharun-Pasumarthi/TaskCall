@@ -25,7 +25,9 @@ data class Task(
     val updatedAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null,
     val snoozeCount: Int = 0,
-    val lastReminderTime: Long? = null
+    val lastReminderTime: Long? = null,
+    val estimatedDurationMinutes: Int? = null,
+    val actualDurationMinutes: Int? = null
 ) {
     val scheduledDateTime: LocalDateTime
         get() = LocalDateTime.of(scheduledDate, scheduledTime)

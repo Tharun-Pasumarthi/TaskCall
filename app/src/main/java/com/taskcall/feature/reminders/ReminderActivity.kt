@@ -25,6 +25,7 @@ class ReminderActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TASK_ID = "extra_task_id"
+        const val EXTRA_IS_PREVIEW = "extra_is_preview"
     }
 
     private val viewModel: ReminderViewModel by viewModels()
@@ -33,13 +34,19 @@ class ReminderActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setupLockscreenFlags()
 
+        val isPreview = intent.getBooleanExtra(EXTRA_IS_PREVIEW, false)
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
-        if (taskId == -1L) {
+
+        if (taskId == -1L && !isPreview) {
             finish()
             return
         }
 
-        viewModel.loadTask(taskId)
+        if (isPreview || taskId == -99L) {
+            viewModel.loadPreview()
+        } else {
+            viewModel.loadTask(taskId)
+        }
 
         setContent {
             TaskCallTheme {
@@ -57,13 +64,17 @@ class ReminderActivity : ComponentActivity() {
                     is ReminderUiState.Success -> {
                         ReminderScreen(
                             task = state.task,
+                            userSettings = state.settings,
+                            isPreview = state.isPreview,
                             onAnswer = {
                                 viewModel.answerTask(state.task.id)
-                                val mainIntent = Intent(this@ReminderActivity, MainActivity::class.java).apply {
-                                    putExtra(MainActivity.EXTRA_NAVIGATE_TO_TASK_ID, state.task.id)
-                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                if (!state.isPreview) {
+                                    val mainIntent = Intent(this@ReminderActivity, MainActivity::class.java).apply {
+                                        putExtra(MainActivity.EXTRA_NAVIGATE_TO_TASK_ID, state.task.id)
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    }
+                                    startActivity(mainIntent)
                                 }
-                                startActivity(mainIntent)
                                 finish()
                             },
                             onComplete = {
@@ -101,11 +112,10 @@ class ReminderActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             window.addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                        WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 }
-

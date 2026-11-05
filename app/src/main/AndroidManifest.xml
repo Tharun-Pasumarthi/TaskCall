@@ -17,6 +17,11 @@
     <!-- Boot and Recovery -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Voice Creation & Buddy Wake Phrase -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <application
         android:name=".TaskCallApplication"
         android:allowBackup="true"
@@ -115,6 +120,13 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/agenda_widget_info" />
         </receiver>
+
+        <!-- Buddy Background Wake-phrase Assistant Service -->
+        <service
+            android:name=".core.voice.BuddyVoiceService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
     </application>
 

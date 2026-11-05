@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -30,13 +31,26 @@ class ReminderPlayer @Inject constructor(
     }
 
     @Synchronized
-    fun startAlert(soundEnabled: Boolean = true, vibrationEnabled: Boolean = true) {
+    fun startAlert(
+        soundEnabled: Boolean = true,
+        vibrationEnabled: Boolean = true,
+        vibrationPattern: String = "heartbeat",
+        ringtonePreset: String = "classic"
+    ) {
         stopAlert()
 
         if (soundEnabled) {
             try {
-                val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                val soundType = when (ringtonePreset.lowercase()) {
+                    "urgent", "urgent_chime" -> RingtoneManager.TYPE_ALARM
+                    "zen", "gentle" -> RingtoneManager.TYPE_NOTIFICATION
+                    else -> RingtoneManager.TYPE_RINGTONE
+                }
+
+                val alarmUri: Uri = RingtoneManager.getDefaultUri(soundType)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
                 ringtone = RingtoneManager.getRingtone(context, alarmUri).apply {
                     audioAttributes = AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -54,8 +68,13 @@ class ReminderPlayer @Inject constructor(
 
         if (vibrationEnabled && vibrator?.hasVibrator() == true) {
             try {
-                // Incoming call vibration cadence: wait 0ms, vibrate 1000ms, pause 1000ms, repeat
-                val pattern = longArrayOf(0, 1000, 1000, 1000, 1000)
+                val pattern = when (vibrationPattern.lowercase()) {
+                    "urgent" -> longArrayOf(0, 400, 200, 400, 200, 400, 600)
+                    "continuous" -> longArrayOf(0, 1000, 600, 1000, 600)
+                    "gentle" -> longArrayOf(0, 300, 1200, 300, 1200)
+                    else -> longArrayOf(0, 200, 150, 200, 900) // heartbeat
+                }
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     val effect = VibrationEffect.createWaveform(pattern, 1) // repeat from index 1
                     vibrator?.vibrate(effect)
@@ -89,4 +108,3 @@ class ReminderPlayer @Inject constructor(
         }
     }
 }
-

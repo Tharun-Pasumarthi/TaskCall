@@ -29,8 +29,10 @@ class MainActivity : ComponentActivity() {
         const val ACTION_CREATE_TASK = "com.taskcall.action.CREATE_TASK"
         const val ACTION_VIEW_TASK = "com.taskcall.action.VIEW_TASK"
         const val ACTION_PIN_WIDGET = "com.taskcall.action.PIN_WIDGET"
+        const val ACTION_VOICE_ASSISTANT = "com.taskcall.action.VOICE_ASSISTANT"
         const val EXTRA_NAVIGATE_TO_TASK_ID = "extra_navigate_to_task_id"
         const val EXTRA_WIDGET_TYPE = "extra_widget_type"
+        const val EXTRA_VOICE_INITIAL_TEXT = "extra_voice_initial_text"
     }
 
     @Inject
@@ -38,14 +40,17 @@ class MainActivity : ComponentActivity() {
 
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        // Permission handled
-    }
+    ) { _ -> }
+
+    private val requestAudioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         checkAndRequestNotificationPermission()
+        checkAndRequestAudioPermission()
 
         setContent {
             val userSettings by preferencesRepository.userSettingsFlow.collectAsStateWithLifecycle(
@@ -107,6 +112,16 @@ class MainActivity : ComponentActivity() {
             ) {
                 requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    private fun checkAndRequestAudioPermission() {
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 }

@@ -53,3 +53,4 @@ object WidgetPinHelper {
         return success
     }
 }
+

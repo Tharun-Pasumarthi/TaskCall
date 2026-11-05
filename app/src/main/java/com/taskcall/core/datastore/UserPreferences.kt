@@ -29,7 +29,25 @@ data class UserSettings(
     val soundEnabled: Boolean = true,
     val defaultCategory: String = "Personal",
     val warnOverlappingTasks: Boolean = true,
-    val onboardingCompleted: Boolean = false
+    val onboardingCompleted: Boolean = false,
+
+    // Call screen customization
+    val callerName: String = "TaskCall Assistant",
+    val callerAvatar: String = "phone", // phone, shield, star, fire, robot, crown
+    val callAnimation: String = "sonar", // sonar, pulse, wave, radar
+    val vibrationPattern: String = "heartbeat", // heartbeat, continuous, urgent, gentle
+    val ringtonePreset: String = "classic", // classic, zen, urgent, digital
+    val autoSnoozeTimeoutSeconds: Int = 30, // 15, 30, 45, 60
+
+    // Urgency engine
+    val autoUrgencyEscalation: Boolean = true,
+    val gentlePreReminderEnabled: Boolean = true,
+
+    // Duration Intelligence
+    val durationIntelligenceEnabled: Boolean = true,
+
+    // Buddy Voice Assistant
+    val buddyWakePhraseEnabled: Boolean = true
 )
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_settings")
@@ -48,6 +66,18 @@ class UserPreferencesRepository @Inject constructor(
         val DEFAULT_CATEGORY = stringPreferencesKey("default_category")
         val WARN_OVERLAPPING = booleanPreferencesKey("warn_overlapping")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+
+        val CALLER_NAME = stringPreferencesKey("caller_name")
+        val CALLER_AVATAR = stringPreferencesKey("caller_avatar")
+        val CALL_ANIMATION = stringPreferencesKey("call_animation")
+        val VIBRATION_PATTERN = stringPreferencesKey("vibration_pattern")
+        val RINGTONE_PRESET = stringPreferencesKey("ringtone_preset")
+        val AUTO_SNOOZE_TIMEOUT = intPreferencesKey("auto_snooze_timeout")
+
+        val AUTO_URGENCY_ESCALATION = booleanPreferencesKey("auto_urgency_escalation")
+        val GENTLE_PRE_REMINDER = booleanPreferencesKey("gentle_pre_reminder")
+        val DURATION_INTELLIGENCE = booleanPreferencesKey("duration_intelligence")
+        val BUDDY_WAKE_PHRASE = booleanPreferencesKey("buddy_wake_phrase")
     }
 
     val userSettingsFlow: Flow<UserSettings> = context.dataStore.data.map { preferences ->
@@ -61,6 +91,18 @@ class UserPreferencesRepository @Inject constructor(
         val warnOverlap = preferences[PreferencesKeys.WARN_OVERLAPPING] ?: true
         val onboarding = preferences[PreferencesKeys.ONBOARDING_COMPLETED] ?: false
 
+        val callerName = preferences[PreferencesKeys.CALLER_NAME] ?: "TaskCall Assistant"
+        val callerAvatar = preferences[PreferencesKeys.CALLER_AVATAR] ?: "phone"
+        val callAnimation = preferences[PreferencesKeys.CALL_ANIMATION] ?: "sonar"
+        val vibrationPattern = preferences[PreferencesKeys.VIBRATION_PATTERN] ?: "heartbeat"
+        val ringtonePreset = preferences[PreferencesKeys.RINGTONE_PRESET] ?: "classic"
+        val autoSnoozeTimeout = preferences[PreferencesKeys.AUTO_SNOOZE_TIMEOUT] ?: 30
+
+        val autoUrgency = preferences[PreferencesKeys.AUTO_URGENCY_ESCALATION] ?: true
+        val gentlePreReminder = preferences[PreferencesKeys.GENTLE_PRE_REMINDER] ?: true
+        val durationIntel = preferences[PreferencesKeys.DURATION_INTELLIGENCE] ?: true
+        val wakePhrase = preferences[PreferencesKeys.BUDDY_WAKE_PHRASE] ?: true
+
         UserSettings(
             theme = try { AppTheme.valueOf(themeStr) } catch (e: Exception) { AppTheme.SYSTEM },
             defaultReminderType = ReminderType.fromName(reminderTypeStr),
@@ -70,7 +112,17 @@ class UserPreferencesRepository @Inject constructor(
             soundEnabled = sound,
             defaultCategory = category,
             warnOverlappingTasks = warnOverlap,
-            onboardingCompleted = onboarding
+            onboardingCompleted = onboarding,
+            callerName = callerName,
+            callerAvatar = callerAvatar,
+            callAnimation = callAnimation,
+            vibrationPattern = vibrationPattern,
+            ringtonePreset = ringtonePreset,
+            autoSnoozeTimeoutSeconds = autoSnoozeTimeout,
+            autoUrgencyEscalation = autoUrgency,
+            gentlePreReminderEnabled = gentlePreReminder,
+            durationIntelligenceEnabled = durationIntel,
+            buddyWakePhraseEnabled = wakePhrase
         )
     }
 
@@ -102,12 +154,51 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[PreferencesKeys.DEFAULT_CATEGORY] = category }
     }
 
-    suspend fun setWarnOverlapping(warn: Boolean) {
+    suspend fun setWarnOverlappingTasks(warn: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.WARN_OVERLAPPING] = warn }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.ONBOARDING_COMPLETED] = completed }
     }
-}
 
+    suspend fun setCallerName(name: String) {
+        context.dataStore.edit { it[PreferencesKeys.CALLER_NAME] = name }
+    }
+
+    suspend fun setCallerAvatar(avatar: String) {
+        context.dataStore.edit { it[PreferencesKeys.CALLER_AVATAR] = avatar }
+    }
+
+    suspend fun setCallAnimation(animation: String) {
+        context.dataStore.edit { it[PreferencesKeys.CALL_ANIMATION] = animation }
+    }
+
+    suspend fun setVibrationPattern(pattern: String) {
+        context.dataStore.edit { it[PreferencesKeys.VIBRATION_PATTERN] = pattern }
+    }
+
+    suspend fun setRingtonePreset(preset: String) {
+        context.dataStore.edit { it[PreferencesKeys.RINGTONE_PRESET] = preset }
+    }
+
+    suspend fun setAutoSnoozeTimeoutSeconds(seconds: Int) {
+        context.dataStore.edit { it[PreferencesKeys.AUTO_SNOOZE_TIMEOUT] = seconds }
+    }
+
+    suspend fun setAutoUrgencyEscalation(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.AUTO_URGENCY_ESCALATION] = enabled }
+    }
+
+    suspend fun setGentlePreReminderEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.GENTLE_PRE_REMINDER] = enabled }
+    }
+
+    suspend fun setDurationIntelligenceEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.DURATION_INTELLIGENCE] = enabled }
+    }
+
+    suspend fun setBuddyWakePhraseEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.BUDDY_WAKE_PHRASE] = enabled }
+    }
+}

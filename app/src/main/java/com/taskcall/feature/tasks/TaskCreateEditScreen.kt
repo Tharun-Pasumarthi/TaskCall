@@ -71,11 +71,13 @@ import com.taskcall.core.model.RecurrenceType
 import com.taskcall.core.model.ReminderType
 import com.taskcall.core.model.Task
 import com.taskcall.core.util.DateTimeUtils
+import com.taskcall.domain.usecase.TaskDurationAdvisor
 import com.taskcall.ui.theme.PriorityHigh
 import com.taskcall.ui.theme.PriorityLow
 import com.taskcall.ui.theme.PriorityMedium
 import com.taskcall.ui.theme.PriorityUrgent
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -102,6 +104,7 @@ fun TaskCreateEditScreen(
     var reminderEnabled by remember { mutableStateOf(true) }
     var reminderType by remember { mutableStateOf(ReminderType.CALL_STYLE) }
     var recurrence by remember { mutableStateOf(RecurrenceType.NONE) }
+    var estimatedDurationMinutes by remember { mutableStateOf<Int?>(30) }
     val customDays = remember { mutableStateListOf<Int>() }
     val checklist = remember { mutableStateListOf<ChecklistItem>() }
 
@@ -128,6 +131,7 @@ fun TaskCreateEditScreen(
                 reminderEnabled = existing.reminderEnabled
                 reminderType = existing.reminderType
                 recurrence = existing.recurrence
+                estimatedDurationMinutes = existing.estimatedDurationMinutes ?: 30
                 customDays.clear()
                 customDays.addAll(existing.recurrenceCustomDays)
                 checklist.clear()
@@ -175,7 +179,8 @@ fun TaskCreateEditScreen(
                                 reminderType = reminderType,
                                 recurrence = recurrence,
                                 recurrenceCustomDays = customDays.toList(),
-                                checklist = checklist.toList()
+                                checklist = checklist.toList(),
+                                estimatedDurationMinutes = estimatedDurationMinutes
                             )
                             viewModel.saveTask(taskToSave) {
                                 onNavigateBack()
@@ -360,6 +365,83 @@ fun TaskCreateEditScreen(
                             ) {
                                 Text(deadlineTime?.let { DateTimeUtils.formatTime(it) } ?: "Select Time")
                             }
+                        }
+                    }
+                }
+            }
+
+            // Task Duration Intelligence Section
+            val scheduledStart = LocalDateTime.of(scheduledDate, scheduledTime)
+            val deadlineStart = if (hasDeadline && deadlineDate != null && deadlineTime != null) {
+                LocalDateTime.of(deadlineDate, deadlineTime)
+            } else null
+            val durationWarning = remember(scheduledStart, deadlineStart, estimatedDurationMinutes) {
+                if (estimatedDurationMinutes != null) {
+                    TaskDurationAdvisor.evaluateDurationConflict(
+                        scheduledStart = scheduledStart,
+                        durationMinutes = estimatedDurationMinutes!!,
+                        deadline = deadlineStart,
+                        otherTasks = emptyList()
+                    )
+                } else null
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Estimated Duration",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (estimatedDurationMinutes != null) "${estimatedDurationMinutes} mins" else "Not set",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // Duration quick selection chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(15, 30, 45, 60, 90).forEach { mins ->
+                            FilterChip(
+                                selected = estimatedDurationMinutes == mins,
+                                onClick = { estimatedDurationMinutes = mins },
+                                label = { Text("${mins}m") }
+                            )
+                        }
+                    }
+
+                    // Duration Intelligence Conflict Warning
+                    durationWarning?.let { warning ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFFFEF3C7), RoundedCornerShape(10.dp))
+                                .border(1.dp, Color(0xFFF59E0B), RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                text = "⚠️ ${warning.warningMessage}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF92400E),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }

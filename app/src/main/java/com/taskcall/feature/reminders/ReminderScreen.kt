@@ -1,6 +1,7 @@
 package com.taskcall.feature.reminders
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -23,11 +24,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PhoneInTalk
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -35,13 +40,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,9 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.taskcall.core.datastore.UserSettings
 import com.taskcall.core.model.Priority
 import com.taskcall.core.model.Task
 import com.taskcall.core.util.DateTimeUtils
+import com.taskcall.domain.usecase.DynamicUrgencyEngine
+import com.taskcall.domain.usecase.DynamicUrgencyLevel
 import com.taskcall.domain.usecase.SnoozeCalculator
 import com.taskcall.ui.components.CategoryChip
 import com.taskcall.ui.components.PriorityBadge
@@ -61,10 +72,13 @@ import com.taskcall.ui.theme.CallDeclineRed
 import com.taskcall.ui.theme.CallSnoozeAmber
 import com.taskcall.ui.theme.PriorityHigh
 import com.taskcall.ui.theme.PriorityUrgent
+import kotlinx.coroutines.delay
 
 @Composable
 fun ReminderScreen(
     task: Task,
+    userSettings: UserSettings = UserSettings(),
+    isPreview: Boolean = false,
     onAnswer: () -> Unit,
     onComplete: () -> Unit,
     onSnooze: (Int) -> Unit,
@@ -72,32 +86,73 @@ fun ReminderScreen(
 ) {
     var showSnoozeSheet by remember { mutableStateOf(false) }
 
-    // Pulsing animations for call ripple
+    // Dynamic Urgency Evaluation
+    val dynamicUrgency = remember(task, userSettings.autoUrgencyEscalation) {
+        DynamicUrgencyEngine.evaluateUrgency(
+            task = task,
+            escalationEnabled = userSettings.autoUrgencyEscalation
+        )
+    }
+
+    // Auto-snooze countdown
+    var remainingSeconds by remember {
+        mutableIntStateOf(userSettings.autoSnoozeTimeoutSeconds.coerceAtLeast(15))
+    }
+
+    LaunchedEffect(Unit) {
+        while (remainingSeconds > 0) {
+            delay(1000L)
+            remainingSeconds--
+        }
+        if (!isPreview) {
+            onSnooze(userSettings.defaultSnoozeMinutes)
+        }
+    }
+
+    // Call animation transitions
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val pulseScale1 by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.35f,
+        targetValue = if (userSettings.callAnimation == "pulse") 1.2f else 1.35f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
+            animation = tween(if (dynamicUrgency == DynamicUrgencyLevel.ESCALATED_CALL) 700 else 1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "scale1"
     )
     val pulseScale2 by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.6f,
+        targetValue = if (userSettings.callAnimation == "pulse") 1.35f else 1.6f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = FastOutSlowInEasing),
+            animation = tween(if (dynamicUrgency == DynamicUrgencyLevel.ESCALATED_CALL) 900 else 1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "scale2"
     )
+    val radarRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "radarRotation"
+    )
 
-    val auraColor = when (task.priority) {
-        Priority.URGENT -> PriorityUrgent
-        Priority.HIGH -> PriorityHigh
-        Priority.MEDIUM -> Color(0xFF0284C7)
-        Priority.LOW -> CallAcceptGreen
+    val auraColor = when {
+        dynamicUrgency == DynamicUrgencyLevel.ESCALATED_CALL || dynamicUrgency == DynamicUrgencyLevel.URGENT_DEADLINE_ALERT -> PriorityUrgent
+        task.priority == Priority.URGENT -> PriorityUrgent
+        task.priority == Priority.HIGH -> PriorityHigh
+        task.priority == Priority.MEDIUM -> Color(0xFF0284C7)
+        else -> CallAcceptGreen
+    }
+
+    val callerAvatarIcon: ImageVector = when (userSettings.callerAvatar.lowercase()) {
+        "shield" -> Icons.Default.Security
+        "star" -> Icons.Default.Star
+        "fire" -> Icons.Default.LocalFireDepartment
+        "robot" -> Icons.Default.Android
+        else -> Icons.Default.PhoneInTalk
     }
 
     Box(
@@ -105,11 +160,11 @@ fun ReminderScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF070B16),
-                        Color(0xFF0D1426),
-                        Color(0xFF171333)
-                    )
+                    colors = if (dynamicUrgency == DynamicUrgencyLevel.ESCALATED_CALL) {
+                        listOf(Color(0xFF2B0B0E), Color(0xFF1F0D16), Color(0xFF171333))
+                    } else {
+                        listOf(Color(0xFF070B16), Color(0xFF0D1426), Color(0xFF171333))
+                    }
                 )
             )
             .padding(24.dp)
@@ -122,7 +177,7 @@ fun ReminderScreen(
             // Top Section: Header Badge & Task Identity
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 36.dp)
+                modifier = Modifier.padding(top = 28.dp)
             ) {
                 // Incoming Call Badge Pill
                 Row(
@@ -134,14 +189,14 @@ fun ReminderScreen(
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PhoneInTalk,
+                        imageVector = callerAvatarIcon,
                         contentDescription = null,
                         tint = auraColor,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "TASKCALL ALERT",
+                        text = if (isPreview) "PREVIEW: ${userSettings.callerName.uppercase()}" else userSettings.callerName.uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -149,14 +204,32 @@ fun ReminderScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                if (dynamicUrgency == DynamicUrgencyLevel.ESCALATED_CALL) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "🔥 ESCALATED ALERT (Repeated Snooze)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = PriorityUrgent
+                    )
+                } else if (dynamicUrgency == DynamicUrgencyLevel.URGENT_DEADLINE_ALERT) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "⚠️ DEADLINE CRITICAL (Due in <15m)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = PriorityUrgent
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PriorityBadge(priority = task.priority)
                     CategoryChip(category = task.category)
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
                     text = task.title,
@@ -167,7 +240,7 @@ fun ReminderScreen(
                 )
 
                 if (task.description.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = task.description,
                         style = MaterialTheme.typography.bodyMedium,
@@ -177,7 +250,7 @@ fun ReminderScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = "Scheduled: ${DateTimeUtils.formatTime(task.scheduledTime)}",
@@ -185,6 +258,15 @@ fun ReminderScreen(
                     color = auraColor,
                     fontWeight = FontWeight.SemiBold
                 )
+
+                if (task.estimatedDurationMinutes != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "⏳ Duration: ${task.estimatedDurationMinutes} mins",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFFBBF24)
+                    )
+                }
 
                 if (task.snoozeCount > 0) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -194,6 +276,13 @@ fun ReminderScreen(
                         color = CallSnoozeAmber
                     )
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Auto-snoozing in ${remainingSeconds}s",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF64748B)
+                )
             }
 
             // Center: Animated Pulsing Call Avatar with Concentric Ripples
@@ -209,7 +298,8 @@ fun ReminderScreen(
                         .clip(CircleShape)
                         .background(auraColor.copy(alpha = 0.12f))
                 )
-                // Mid ripple
+
+                // Middle ripple
                 Box(
                     modifier = Modifier
                         .size(140.dp)
@@ -217,7 +307,23 @@ fun ReminderScreen(
                         .clip(CircleShape)
                         .background(auraColor.copy(alpha = 0.22f))
                 )
-                // Core glowing button
+
+                // Radar sweep overlay if animation is radar
+                if (userSettings.callAnimation == "radar") {
+                    Box(
+                        modifier = Modifier
+                            .size(150.dp)
+                            .rotate(radarRotation)
+                            .background(
+                                Brush.sweepGradient(
+                                    listOf(Color.Transparent, auraColor.copy(alpha = 0.4f), Color.Transparent)
+                                ),
+                                shape = CircleShape
+                            )
+                    )
+                }
+
+                // Inner core avatar circle
                 Box(
                     modifier = Modifier
                         .size(96.dp)
@@ -227,125 +333,146 @@ fun ReminderScreen(
                                 colors = listOf(auraColor, auraColor.copy(alpha = 0.7f))
                             )
                         )
-                        .border(3.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                        .border(3.dp, Color.White.copy(alpha = 0.9f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PhoneInTalk,
-                        contentDescription = "Incoming Alert",
+                        imageVector = callerAvatarIcon,
+                        contentDescription = "Caller Avatar",
                         tint = Color.White,
                         modifier = Modifier.size(46.dp)
                     )
                 }
             }
 
-            // Bottom Section: Actions
+            // Bottom Section: Immediate Call Actions
             Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(bottom = 16.dp)
             ) {
-                // Quick Snooze Pill Buttons
+                // Quick Snooze Chips Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
+                        .padding(bottom = 20.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    listOf(5, 10, 15, 30).forEach { minutes ->
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF1E293B).copy(alpha = 0.8f))
-                                .border(1.dp, CallSnoozeAmber.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-                                .clickable { onSnooze(minutes) }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "+${minutes}m Snooze",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CallSnoozeAmber,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
+                    SnoozeQuickChip(label = "+5m Snooze", minutes = 5, onClick = { onSnooze(5) })
+                    SnoozeQuickChip(label = "+10m Snooze", minutes = 10, onClick = { onSnooze(10) })
+                    SnoozeQuickChip(label = "+15m Snooze", minutes = 15, onClick = { onSnooze(15) })
+                    SnoozeQuickChip(label = "+30m Snooze", minutes = 30, onClick = { onSnooze(30) })
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Secondary Row: Complete and Custom Snooze
+                // Secondary Actions: Snooze Options & Complete
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 32.dp),
+                        .padding(bottom = 28.dp),
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
-                    // Snooze Menu Button
-                    CallActionCircle(
+                    ActionButtonSmall(
                         icon = Icons.Default.Snooze,
                         label = "Snooze Menu",
-                        bgColor = CallSnoozeAmber.copy(alpha = 0.25f),
-                        iconColor = CallSnoozeAmber,
+                        color = CallSnoozeAmber,
                         onClick = { showSnoozeSheet = true }
                     )
 
-                    // Complete Button
-                    CallActionCircle(
+                    ActionButtonSmall(
                         icon = Icons.Default.Check,
                         label = "Mark Done",
-                        bgColor = CallAcceptGreen.copy(alpha = 0.25f),
-                        iconColor = CallAcceptGreen,
+                        color = CallAcceptGreen,
                         onClick = onComplete
                     )
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Primary Incoming Call Buttons: Dismiss vs Answer
+                // Primary Large Incoming Call Controls: Dismiss vs Answer
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Decline / Dismiss
-                    CallBigButton(
-                        icon = Icons.Default.CallEnd,
-                        label = "Dismiss",
-                        bgColor = CallDeclineRed,
-                        onClick = onDismiss
-                    )
+                    // Decline / Dismiss Button
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable(onClick = onDismiss)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .background(CallDeclineRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CallEnd,
+                                contentDescription = "Dismiss",
+                                tint = Color.White,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Dismiss",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
 
-                    // Answer / View details
-                    CallBigButton(
-                        icon = Icons.Default.Call,
-                        label = "Answer",
-                        bgColor = CallAcceptGreen,
-                        onClick = onAnswer
-                    )
+                    // Answer Button
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable(onClick = onAnswer)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .background(CallAcceptGreen),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Call,
+                                contentDescription = "Answer",
+                                tint = Color.White,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Answer",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }
     }
 
-    // Snooze Selection Dialog
     if (showSnoozeSheet) {
         AlertDialog(
             onDismissRequest = { showSnoozeSheet = false },
             title = { Text("Choose Snooze Duration") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SnoozeCalculator.SNOOZE_OPTIONS_MINUTES.forEach { minutes ->
-                        Button(
+                Column {
+                    listOf(5, 10, 15, 30).forEach { mins ->
+                        TextButton(
                             onClick = {
                                 showSnoozeSheet = false
-                                onSnooze(minutes)
+                                onSnooze(mins)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Snooze for $minutes minutes")
+                            Text(
+                                text = "Snooze for $mins minutes",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
                         }
                     }
                 }
@@ -361,11 +488,33 @@ fun ReminderScreen(
 }
 
 @Composable
-private fun CallActionCircle(
+private fun SnoozeQuickChip(
+    label: String,
+    minutes: Int,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF1E293B).copy(alpha = 0.6f))
+            .border(1.dp, CallSnoozeAmber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = CallSnoozeAmber
+        )
+    }
+}
+
+@Composable
+private fun ActionButtonSmall(
     icon: ImageVector,
     label: String,
-    bgColor: Color,
-    iconColor: Color,
+    color: Color,
     onClick: () -> Unit
 ) {
     Column(
@@ -374,15 +523,15 @@ private fun CallActionCircle(
     ) {
         Box(
             modifier = Modifier
-                .size(54.dp)
+                .size(52.dp)
                 .clip(CircleShape)
-                .background(bgColor),
+                .background(color.copy(alpha = 0.22f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = iconColor,
+                tint = color,
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -390,44 +539,8 @@ private fun CallActionCircle(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFFCBD5E1),
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun CallBigButton(
-    icon: ImageVector,
-    label: String,
-    bgColor: Color,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(76.dp)
-                .clip(CircleShape)
-                .background(bgColor)
-                .border(2.dp, Color.White.copy(alpha = 0.4f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(36.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Medium,
+            color = Color.White
         )
     }
 }

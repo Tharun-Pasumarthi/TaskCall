@@ -8,6 +8,7 @@ import com.taskcall.core.model.Task
 import com.taskcall.core.model.TaskStatus
 import com.taskcall.domain.usecase.RecurrenceCalculator
 import com.taskcall.domain.usecase.SnoozeCalculator
+import com.taskcall.widget.WidgetUpdateHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -17,7 +18,8 @@ import javax.inject.Singleton
 
 @Singleton
 class TaskRepositoryImpl @Inject constructor(
-    private val taskDao: TaskDao
+    private val taskDao: TaskDao,
+    private val widgetUpdateHelper: WidgetUpdateHelper
 ) : TaskRepository {
 
     override fun getAllTasks(): Flow<List<Task>> =
@@ -58,20 +60,25 @@ class TaskRepositoryImpl @Inject constructor(
             createdAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis()
         ).toEntity()
-        return taskDao.insertTask(entity)
+        val id = taskDao.insertTask(entity)
+        widgetUpdateHelper.triggerFastSync()
+        return id
     }
 
     override suspend fun updateTask(task: Task) {
         val updated = task.copy(updatedAt = System.currentTimeMillis()).toEntity()
         taskDao.updateTask(updated)
+        widgetUpdateHelper.triggerFastSync()
     }
 
     override suspend fun deleteTask(task: Task) {
         taskDao.deleteTask(task.toEntity())
+        widgetUpdateHelper.triggerFastSync()
     }
 
     override suspend fun deleteTaskById(id: Long) {
         taskDao.deleteTaskById(id)
+        widgetUpdateHelper.triggerFastSync()
     }
 
     override suspend fun completeTask(taskId: Long): Task? {
@@ -86,12 +93,15 @@ class TaskRepositoryImpl @Inject constructor(
 
         // Generate next recurring occurrence if defined
         val nextOccurrence = RecurrenceCalculator.createNextOccurrence(task)
-        if (nextOccurrence != null) {
+        val result = if (nextOccurrence != null) {
             val nextId = taskDao.insertTask(nextOccurrence.toEntity())
-            return nextOccurrence.copy(id = nextId)
+            nextOccurrence.copy(id = nextId)
+        } else {
+            null
         }
 
-        return null
+        widgetUpdateHelper.triggerFastSync()
+        return result
     }
 
     override suspend fun snoozeTask(taskId: Long, minutes: Int, maxSnoozeCount: Int): Boolean {
@@ -101,7 +111,7 @@ class TaskRepositoryImpl @Inject constructor(
         val canSnooze = SnoozeCalculator.canSnooze(task.snoozeCount, maxSnoozeCount)
         val now = System.currentTimeMillis()
 
-        if (!canSnooze) {
+        val snoozed = if (!canSnooze) {
             // Reached max snooze: keep pending, update lastReminderTime
             taskDao.updateSnooze(
                 id = taskId,
@@ -110,17 +120,20 @@ class TaskRepositoryImpl @Inject constructor(
                 status = TaskStatus.PENDING,
                 updatedAt = now
             )
-            return false
+            false
+        } else {
+            taskDao.updateSnooze(
+                id = taskId,
+                snoozeCount = newSnoozeCount,
+                lastReminderTime = now,
+                status = TaskStatus.SNOOZED,
+                updatedAt = now
+            )
+            true
         }
 
-        taskDao.updateSnooze(
-            id = taskId,
-            snoozeCount = newSnoozeCount,
-            lastReminderTime = now,
-            status = TaskStatus.SNOOZED,
-            updatedAt = now
-        )
-        return true
+        widgetUpdateHelper.triggerFastSync()
+        return snoozed
     }
 
     override suspend fun dismissTask(taskId: Long) {
@@ -131,6 +144,7 @@ class TaskRepositoryImpl @Inject constructor(
             completedAt = null,
             updatedAt = now
         )
+        widgetUpdateHelper.triggerFastSync()
     }
 
     override suspend fun rescheduleTask(taskId: Long, newDate: LocalDate, newTime: LocalTime) {
@@ -142,12 +156,13 @@ class TaskRepositoryImpl @Inject constructor(
             status = TaskStatus.UPCOMING,
             updatedAt = now
         )
+        widgetUpdateHelper.triggerFastSync()
     }
 
     override suspend fun updateChecklist(taskId: Long, checklist: List<ChecklistItem>) {
         val task = taskDao.getTaskByIdSync(taskId)?.toDomain() ?: return
         val updated = task.copy(checklist = checklist, updatedAt = System.currentTimeMillis())
         taskDao.updateTask(updated.toEntity())
+        widgetUpdateHelper.triggerFastSync()
     }
 }
-

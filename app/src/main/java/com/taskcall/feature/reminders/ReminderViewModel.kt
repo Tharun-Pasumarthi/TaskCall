@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.taskcall.core.alarm.AlarmScheduler
 import com.taskcall.core.alarm.ReminderPlayer
 import com.taskcall.core.datastore.UserPreferencesRepository
+import com.taskcall.core.datastore.UserSettings
+import com.taskcall.core.model.Priority
 import com.taskcall.core.model.Task
 import com.taskcall.core.notifications.NotificationHelper
 import com.taskcall.data.repository.TaskRepository
@@ -14,11 +16,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 
 sealed interface ReminderUiState {
     data object Loading : ReminderUiState
-    data class Success(val task: Task) : ReminderUiState
+    data class Success(
+        val task: Task,
+        val settings: UserSettings = UserSettings(),
+        val isPreview: Boolean = false
+    ) : ReminderUiState
     data object Closed : ReminderUiState
 }
 
@@ -36,24 +44,73 @@ class ReminderViewModel @Inject constructor(
     val uiState: StateFlow<ReminderUiState> = _uiState
 
     fun loadTask(taskId: Long) {
+        if (taskId == -99L) {
+            loadPreview()
+            return
+        }
         viewModelScope.launch {
+            val settings = preferencesRepository.userSettingsFlow.first()
             val task = taskRepository.getTaskByIdSync(taskId)
             if (task == null || task.isCompleted) {
                 _uiState.value = ReminderUiState.Closed
             } else {
-                _uiState.value = ReminderUiState.Success(task)
+                reminderPlayer.startAlert(
+                    soundEnabled = settings.soundEnabled,
+                    vibrationEnabled = settings.vibrationEnabled,
+                    vibrationPattern = settings.vibrationPattern,
+                    ringtonePreset = settings.ringtonePreset
+                )
+                _uiState.value = ReminderUiState.Success(
+                    task = task,
+                    settings = settings,
+                    isPreview = false
+                )
             }
+        }
+    }
+
+    fun loadPreview() {
+        viewModelScope.launch {
+            val settings = preferencesRepository.userSettingsFlow.first()
+            val dummyTask = Task(
+                id = -99L,
+                title = "Revise Java Frameworks",
+                description = "Complete Module 4 review and concurrency concepts",
+                scheduledDate = LocalDate.now(),
+                scheduledTime = LocalTime.now(),
+                priority = Priority.URGENT,
+                category = "Study",
+                estimatedDurationMinutes = 60
+            )
+            reminderPlayer.startAlert(
+                soundEnabled = settings.soundEnabled,
+                vibrationEnabled = settings.vibrationEnabled,
+                vibrationPattern = settings.vibrationPattern,
+                ringtonePreset = settings.ringtonePreset
+            )
+            _uiState.value = ReminderUiState.Success(
+                task = dummyTask,
+                settings = settings,
+                isPreview = true
+            )
         }
     }
 
     fun answerTask(taskId: Long) {
         reminderPlayer.stopAlert()
-        notificationHelper.cancelReminderNotification(taskId)
+        if (taskId != -99L) {
+            notificationHelper.cancelReminderNotification(taskId)
+        }
     }
 
     fun completeTask(taskId: Long, onDone: () -> Unit) {
+        reminderPlayer.stopAlert()
+        if (taskId == -99L) {
+            _uiState.value = ReminderUiState.Closed
+            onDone()
+            return
+        }
         viewModelScope.launch {
-            reminderPlayer.stopAlert()
             notificationHelper.cancelReminderNotification(taskId)
             alarmScheduler.cancelTaskAlarm(taskId)
 
@@ -69,8 +126,13 @@ class ReminderViewModel @Inject constructor(
     }
 
     fun snoozeTask(taskId: Long, minutes: Int, onDone: () -> Unit) {
+        reminderPlayer.stopAlert()
+        if (taskId == -99L) {
+            _uiState.value = ReminderUiState.Closed
+            onDone()
+            return
+        }
         viewModelScope.launch {
-            reminderPlayer.stopAlert()
             notificationHelper.cancelReminderNotification(taskId)
 
             val settings = preferencesRepository.userSettingsFlow.first()
@@ -91,8 +153,13 @@ class ReminderViewModel @Inject constructor(
     }
 
     fun dismissTask(taskId: Long, onDone: () -> Unit) {
+        reminderPlayer.stopAlert()
+        if (taskId == -99L) {
+            _uiState.value = ReminderUiState.Closed
+            onDone()
+            return
+        }
         viewModelScope.launch {
-            reminderPlayer.stopAlert()
             notificationHelper.cancelReminderNotification(taskId)
             taskRepository.dismissTask(taskId)
             widgetUpdateHelper.updateAllWidgets()
@@ -106,4 +173,3 @@ class ReminderViewModel @Inject constructor(
         reminderPlayer.stopAlert()
     }
 }
-

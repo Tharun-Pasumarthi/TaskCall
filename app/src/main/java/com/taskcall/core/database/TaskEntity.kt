@@ -33,7 +33,9 @@ data class TaskEntity(
     val updatedAt: Long,
     val completedAt: Long? = null,
     val snoozeCount: Int = 0,
-    val lastReminderTime: Long? = null
+    val lastReminderTime: Long? = null,
+    val estimatedDurationMinutes: Int? = null,
+    val actualDurationMinutes: Int? = null
 )
 
 fun TaskEntity.toDomain(): Task = Task(
@@ -56,7 +58,9 @@ fun TaskEntity.toDomain(): Task = Task(
     updatedAt = updatedAt,
     completedAt = completedAt,
     snoozeCount = snoozeCount,
-    lastReminderTime = lastReminderTime
+    lastReminderTime = lastReminderTime,
+    estimatedDurationMinutes = estimatedDurationMinutes,
+    actualDurationMinutes = actualDurationMinutes
 )
 
 fun Task.toEntity(): TaskEntity = TaskEntity(
@@ -79,6 +83,7 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     updatedAt = updatedAt,
     completedAt = completedAt,
     snoozeCount = snoozeCount,
-    lastReminderTime = lastReminderTime
+    lastReminderTime = lastReminderTime,
+    estimatedDurationMinutes = estimatedDurationMinutes,
+    actualDurationMinutes = actualDurationMinutes
 )
-

@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.taskcall.core.alarm.AlarmScheduler
-import com.taskcall.core.database.toDomain
-import com.taskcall.core.database.toEntity
 import com.taskcall.core.datastore.AppTheme
 import com.taskcall.core.datastore.UserPreferencesRepository
 import com.taskcall.core.datastore.UserSettings
@@ -13,8 +11,7 @@ import com.taskcall.core.model.Priority
 import com.taskcall.core.model.RecurrenceType
 import com.taskcall.core.model.ReminderType
 import com.taskcall.core.model.Task
-import com.taskcall.core.model.TaskStatus
-import com.taskcall.core.util.PermissionUtils
+import com.taskcall.core.voice.BuddyVoiceService
 import com.taskcall.data.repository.TaskRepository
 import com.taskcall.widget.WidgetUpdateHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,13 +28,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 
-data class PermissionStatuses(
-    val hasNotificationPermission: Boolean = true,
-    val canScheduleExactAlarms: Boolean = true,
-    val canUseFullScreenIntent: Boolean = true,
-    val isIgnoringBatteryOptimizations: Boolean = true
-)
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -53,24 +43,8 @@ class SettingsViewModel @Inject constructor(
         initialValue = UserSettings()
     )
 
-    private val _permissionStatuses = MutableStateFlow(checkPermissions())
-    val permissionStatuses: StateFlow<PermissionStatuses> = _permissionStatuses.asStateFlow()
-
     private val _backupStatus = MutableStateFlow<String?>(null)
     val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
-
-    fun refreshPermissions() {
-        _permissionStatuses.value = checkPermissions()
-    }
-
-    private fun checkPermissions(): PermissionStatuses {
-        return PermissionStatuses(
-            hasNotificationPermission = PermissionUtils.hasNotificationPermission(context),
-            canScheduleExactAlarms = PermissionUtils.canScheduleExactAlarms(context),
-            canUseFullScreenIntent = PermissionUtils.canUseFullScreenIntent(context),
-            isIgnoringBatteryOptimizations = PermissionUtils.isIgnoringBatteryOptimizations(context)
-        )
-    }
 
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch { preferencesRepository.setTheme(theme) }
@@ -97,7 +71,54 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setWarnOverlapping(warn: Boolean) {
-        viewModelScope.launch { preferencesRepository.setWarnOverlapping(warn) }
+        viewModelScope.launch { preferencesRepository.setWarnOverlappingTasks(warn) }
+    }
+
+    fun setCallerName(name: String) {
+        viewModelScope.launch { preferencesRepository.setCallerName(name) }
+    }
+
+    fun setCallerAvatar(avatar: String) {
+        viewModelScope.launch { preferencesRepository.setCallerAvatar(avatar) }
+    }
+
+    fun setCallAnimation(animation: String) {
+        viewModelScope.launch { preferencesRepository.setCallAnimation(animation) }
+    }
+
+    fun setVibrationPattern(pattern: String) {
+        viewModelScope.launch { preferencesRepository.setVibrationPattern(pattern) }
+    }
+
+    fun setRingtonePreset(preset: String) {
+        viewModelScope.launch { preferencesRepository.setRingtonePreset(preset) }
+    }
+
+    fun setAutoSnoozeTimeoutSeconds(seconds: Int) {
+        viewModelScope.launch { preferencesRepository.setAutoSnoozeTimeoutSeconds(seconds) }
+    }
+
+    fun setAutoUrgencyEscalation(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setAutoUrgencyEscalation(enabled) }
+    }
+
+    fun setGentlePreReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setGentlePreReminderEnabled(enabled) }
+    }
+
+    fun setDurationIntelligenceEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDurationIntelligenceEnabled(enabled) }
+    }
+
+    fun setBuddyWakePhraseEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setBuddyWakePhraseEnabled(enabled)
+            if (enabled) {
+                BuddyVoiceService.start(context)
+            } else {
+                BuddyVoiceService.stop(context)
+            }
+        }
     }
 
     fun exportBackup(onExportReady: (String) -> Unit) {
@@ -163,4 +184,3 @@ class SettingsViewModel @Inject constructor(
         _backupStatus.value = null
     }
 }
-

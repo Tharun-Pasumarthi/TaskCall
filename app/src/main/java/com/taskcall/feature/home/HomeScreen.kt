@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Mic
+import com.taskcall.feature.voice.VoiceAssistantSheet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.HourglassEmpty
@@ -90,6 +92,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
+    var showVoiceAssistant by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val filteredTodayTasks = if (selectedCategoryFilter == null) {
@@ -100,13 +103,29 @@ fun HomeScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNavigateToCreateTask,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Task")
+                // Voice Task Assistant Button
+                FloatingActionButton(
+                    onClick = { showVoiceAssistant = true },
+                    containerColor = Color(0xFF0284C7),
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Mic, contentDescription = "Voice Task Creation")
+                }
+
+                // Standard Task Creation Button
+                FloatingActionButton(
+                    onClick = onNavigateToCreateTask,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add Task")
+                }
             }
         }
     ) { paddingValues ->
@@ -344,6 +363,19 @@ fun HomeScreen(
             item {
                 Spacer(modifier = Modifier.height(72.dp))
             }
+        }
+
+        if (showVoiceAssistant) {
+            VoiceAssistantSheet(
+                onDismiss = { showVoiceAssistant = false },
+                onConfirmTask = { task ->
+                    viewModel.createVoiceTask(task)
+                },
+                onNavigateToSchedule = onNavigateToSchedule,
+                onNavigateToEditTask = {
+                    onNavigateToCreateTask()
+                }
+            )
         }
     }
 }
