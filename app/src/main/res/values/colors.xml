@@ -1,0 +1,11 @@
+<resources>
+    <color name="primary">#006494</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#CBE6FF</color>
+    <color name="on_primary_container">#001E30</color>
+    <color name="secondary">#50606E</color>
+    <color name="surface">#F8F9FA</color>
+    <color name="call_accept">#2E7D32</color>
+    <color name="call_decline">#D32F2F</color>
+    <color name="call_snooze">#ED6C02</color>
+</resources>
