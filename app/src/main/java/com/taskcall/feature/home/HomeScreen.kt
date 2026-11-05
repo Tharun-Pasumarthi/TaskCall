@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +78,7 @@ import com.taskcall.ui.components.PriorityBadge
 import com.taskcall.ui.components.TaskCard
 import com.taskcall.ui.theme.CallAcceptGreen
 import com.taskcall.ui.theme.CallSnoozeAmber
+import com.taskcall.widget.WidgetPinHelper
 
 @Composable
 fun HomeScreen(
@@ -87,6 +90,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
 
     val filteredTodayTasks = if (selectedCategoryFilter == null) {
         uiState.todayTasks
@@ -279,6 +283,61 @@ fun HomeScreen(
                         onClick = { onNavigateToTaskDetail(task.id) },
                         onCompleteToggle = { viewModel.toggleTaskComplete(task) }
                     )
+                }
+            }
+
+            // Home Screen Widget Quick Pin Card
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Widgets,
+                                contentDescription = "Widgets",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Home Screen Widget",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Keep today's schedule visible with 1-tap completion on your launcher.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                WidgetPinHelper.pinAgendaWidget(context)
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("📌 Add", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
 

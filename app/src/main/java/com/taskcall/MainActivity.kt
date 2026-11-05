@@ -18,6 +18,7 @@ import com.taskcall.core.datastore.UserSettings
 import com.taskcall.navigation.Screen
 import com.taskcall.navigation.TaskCallNavGraph
 import com.taskcall.ui.theme.TaskCallTheme
+import com.taskcall.widget.WidgetPinHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -27,7 +28,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_CREATE_TASK = "com.taskcall.action.CREATE_TASK"
         const val ACTION_VIEW_TASK = "com.taskcall.action.VIEW_TASK"
+        const val ACTION_PIN_WIDGET = "com.taskcall.action.PIN_WIDGET"
         const val EXTRA_NAVIGATE_TO_TASK_ID = "extra_navigate_to_task_id"
+        const val EXTRA_WIDGET_TYPE = "extra_widget_type"
     }
 
     @Inject
@@ -82,6 +85,16 @@ class MainActivity : ComponentActivity() {
         val glanceAction = intent.getStringExtra("action")
         if (intent.action == ACTION_CREATE_TASK || glanceAction == ACTION_CREATE_TASK) {
             navController.navigate(Screen.TaskCreate.route)
+            return
+        }
+
+        if (intent.action == ACTION_PIN_WIDGET) {
+            val type = intent.getStringExtra(EXTRA_WIDGET_TYPE) ?: "agenda"
+            if (type == "compact") {
+                WidgetPinHelper.pinCompactWidget(this)
+            } else {
+                WidgetPinHelper.pinAgendaWidget(this)
+            }
         }
     }
 

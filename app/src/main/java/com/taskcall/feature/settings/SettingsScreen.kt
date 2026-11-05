@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Snooze
@@ -72,6 +73,7 @@ import com.taskcall.core.model.ReminderType
 import com.taskcall.core.util.PermissionUtils
 import com.taskcall.domain.usecase.SnoozeCalculator
 import com.taskcall.ui.theme.CallAcceptGreen
+import com.taskcall.widget.WidgetPinHelper
 
 @Composable
 fun SettingsScreen(
@@ -339,7 +341,89 @@ fun SettingsScreen(
                 }
             }
 
-            // Section 5: Local Backup & Privacy
+            // Section 5: Home Screen Widgets
+            SettingsSectionHeader(title = "Home Screen Widgets", icon = Icons.Default.PhoneAndroid)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Glance Home Screen Widgets",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Access your tasks directly from your Android home screen with real-time sync and 1-tap interactive task completion.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    // Daily Agenda Widget Item
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = "📅 Daily Agenda Widget (4x3)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Full scrollable list of today's tasks with priority stripes, reminder time, and 1-tap interactive checkboxes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                        Button(
+                            onClick = { WidgetPinHelper.pinAgendaWidget(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📌 Add Agenda Widget to Home Screen")
+                        }
+                    }
+
+                    // Compact Widget Item
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = "⚡ Quick Status Widget (4x1)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Minimalist glance bar showing your next upcoming reminder and quick-add button.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                        OutlinedButton(
+                            onClick = { WidgetPinHelper.pinCompactWidget(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📌 Add Quick Widget to Home Screen")
+                        }
+                    }
+                }
+            }
+
+            // Section 6: Local Backup & Privacy
             SettingsSectionHeader(title = "Data & Privacy", icon = Icons.Default.Info)
             Card(
                 modifier = Modifier.fillMaxWidth(),

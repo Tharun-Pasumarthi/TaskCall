@@ -49,7 +49,7 @@
         <!-- Full-screen Incoming-Call-Style Reminder Activity -->
         <activity
             android:name=".feature.reminders.ReminderActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:showForAllUsers="true"

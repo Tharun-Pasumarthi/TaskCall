@@ -41,3 +41,4 @@ class ToggleTaskActionCallback : ActionCallback {
         widgetHelper.updateAllWidgets()
     }
 }
+
