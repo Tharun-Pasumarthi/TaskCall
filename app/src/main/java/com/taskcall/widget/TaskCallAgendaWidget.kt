@@ -171,12 +171,10 @@ class TaskCallAgendaWidget : GlanceAppWidget() {
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Interactive 1-Tap Toggle Checkbox right on the Widget!
+            // Interactive 1-Tap Toggle Checkbox with generous touch target
             Box(
                 modifier = GlanceModifier
-                    .size(18.dp)
-                    .background(if (task.isCompleted) Color(0xFF10B981) else Color(0xFF334155))
-                    .cornerRadius(9.dp)
+                    .size(36.dp)
                     .clickable(
                         actionRunCallback<ToggleTaskActionCallback>(
                             actionParametersOf(ToggleTaskActionCallback.taskIdKey to task.id)
@@ -184,19 +182,27 @@ class TaskCallAgendaWidget : GlanceAppWidget() {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (task.isCompleted) {
-                    Text(
-                        text = "✓",
-                        style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(Color.White),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                Box(
+                    modifier = GlanceModifier
+                        .size(20.dp)
+                        .background(if (task.isCompleted) Color(0xFF10B981) else Color(0xFF334155))
+                        .cornerRadius(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (task.isCompleted) {
+                        Text(
+                            text = "✓",
+                            style = TextStyle(
+                                color = androidx.glance.unit.ColorProvider(Color.White),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         )
-                    )
+                    }
                 }
             }
 
-            Spacer(modifier = GlanceModifier.width(8.dp))
+            Spacer(modifier = GlanceModifier.width(4.dp))
 
             // Priority stripe
             Box(
