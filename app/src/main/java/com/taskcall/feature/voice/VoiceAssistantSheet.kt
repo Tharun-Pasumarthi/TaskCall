@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taskcall.core.model.Task
 import com.taskcall.core.util.DateTimeUtils
+import com.taskcall.core.voice.BuddyVoiceService
 import com.taskcall.core.voice.ParsedVoiceResult
 import com.taskcall.core.voice.VoiceTaskParser
 import com.taskcall.ui.components.PriorityBadge
@@ -108,45 +109,53 @@ fun VoiceAssistantSheet(
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your task (e.g., Remind me tomorrow at 7 PM to revise Java for one hour)")
         }
 
-        speechRecognizer?.destroy()
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
-            setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    isListening = true
-                }
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    isListening = false
-                }
-                override fun onError(error: Int) {
-                    isListening = false
-                }
-                override fun onResults(results: Bundle?) {
-                    isListening = false
-                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val result = matches?.firstOrNull() ?: ""
-                    if (result.isNotBlank()) {
-                        spokenText = result
-                        parsedResult = VoiceTaskParser.parse(result)
+        try {
+            speechRecognizer?.destroy()
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
+                setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        isListening = true
                     }
-                }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val partial = matches?.firstOrNull() ?: ""
-                    if (partial.isNotBlank()) {
-                        spokenText = partial
+                    override fun onBeginningOfSpeech() {
+                        isListening = true
                     }
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
-            startListening(intent)
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {
+                        isListening = false
+                    }
+                    override fun onError(error: Int) {
+                        isListening = false
+                    }
+                    override fun onResults(results: Bundle?) {
+                        isListening = false
+                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val result = matches?.firstOrNull() ?: ""
+                        if (result.isNotBlank()) {
+                            spokenText = result
+                            parsedResult = VoiceTaskParser.parse(result)
+                        }
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val partial = matches?.firstOrNull() ?: ""
+                        if (partial.isNotBlank()) {
+                            spokenText = partial
+                        }
+                    }
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+                startListening(intent)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            isListening = false
         }
     }
 
@@ -157,9 +166,16 @@ fun VoiceAssistantSheet(
     }
 
     DisposableEffect(Unit) {
+        BuddyVoiceService.pause(context)
         onDispose {
-            speechRecognizer?.destroy()
+            try {
+                speechRecognizer?.cancel()
+                speechRecognizer?.destroy()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
             speechRecognizer = null
+            BuddyVoiceService.resume(context)
         }
     }
 
@@ -236,7 +252,12 @@ fun VoiceAssistantSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Hearing Audio Waveform Animation
+            HearingWaveformVisualizer(isListening = isListening)
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Transcript text
             Text(
@@ -401,6 +422,62 @@ fun VoiceAssistantSheet(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun HearingWaveformVisualizer(
+    isListening: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "waveformVisualizer")
+
+    val bar1 by infiniteTransition.animateFloat(
+        initialValue = 6f, targetValue = 24f,
+        animationSpec = infiniteRepeatable(tween(480, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bar1"
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        initialValue = 12f, targetValue = 36f,
+        animationSpec = infiniteRepeatable(tween(620, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bar2"
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        initialValue = 18f, targetValue = 44f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bar3"
+    )
+    val bar4 by infiniteTransition.animateFloat(
+        initialValue = 10f, targetValue = 32f,
+        animationSpec = infiniteRepeatable(tween(580, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bar4"
+    )
+    val bar5 by infiniteTransition.animateFloat(
+        initialValue = 6f, targetValue = 22f,
+        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bar5"
+    )
+
+    Row(
+        modifier = modifier.height(48.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(bar1, bar2, bar3, bar4, bar5).forEach { barHeight ->
+            val actualHeight = if (isListening) barHeight.dp else 4.dp
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .height(actualHeight)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = if (isListening) listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                            else listOf(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.outlineVariant)
+                        ),
+                        shape = RoundedCornerShape(3.dp)
+                    )
+            )
         }
     }
 }
