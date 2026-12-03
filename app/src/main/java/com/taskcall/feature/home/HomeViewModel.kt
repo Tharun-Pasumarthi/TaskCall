@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import javax.inject.Inject
 
@@ -30,6 +31,7 @@ data class HomeUiState(
     val completionProgress: Float = 0f,
     val nextReminderTask: Task? = null,
     val todayTasks: List<Task> = emptyList(),
+    val buddyWakePhraseEnabled: Boolean = true,
     val isLoading: Boolean = false
 )
 
@@ -47,7 +49,7 @@ class HomeViewModel @Inject constructor(
         taskRepository.getTasksForDate(today),
         taskRepository.getActiveTasks(),
         preferencesRepository.userSettingsFlow
-    ) { todayTasks, activeTasks, _ ->
+    ) { todayTasks, activeTasks, settings ->
         val now = LocalTime.now()
         val total = todayTasks.size
         val completed = todayTasks.count { it.isCompleted }
@@ -77,6 +79,7 @@ class HomeViewModel @Inject constructor(
             completionProgress = progress,
             nextReminderTask = nextReminder,
             todayTasks = todayTasks,
+            buddyWakePhraseEnabled = settings.buddyWakePhraseEnabled,
             isLoading = false
         )
     }.stateIn(
@@ -88,15 +91,28 @@ class HomeViewModel @Inject constructor(
     fun toggleTaskComplete(task: Task) {
         viewModelScope.launch {
             if (task.isCompleted) {
-                // Re-open task
-                val updated = task.copy(
-                    status = TaskStatus.UPCOMING,
-                    completedAt = null,
-                    updatedAt = System.currentTimeMillis()
-                )
-                taskRepository.updateTask(updated)
-                if (updated.reminderEnabled) {
-                    alarmScheduler.scheduleTaskAlarm(updated)
+                // Re-open task: if scheduled time has passed, automatically smart-snooze +15m
+                val now = LocalDateTime.now()
+                val hasPassed = task.scheduledDateTime.isBefore(now)
+
+                if (hasPassed) {
+                    val newDate = LocalDate.now()
+                    val newTime = LocalTime.now().plusMinutes(15).withSecond(0).withNano(0)
+                    taskRepository.rescheduleTask(task.id, newDate, newTime)
+                    val rescheduled = taskRepository.getTaskByIdSync(task.id)
+                    if (rescheduled != null && rescheduled.reminderEnabled) {
+                        alarmScheduler.scheduleTaskAlarm(rescheduled)
+                    }
+                } else {
+                    val updated = task.copy(
+                        status = TaskStatus.UPCOMING,
+                        completedAt = null,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                    taskRepository.updateTask(updated)
+                    if (updated.reminderEnabled) {
+                        alarmScheduler.scheduleTaskAlarm(updated)
+                    }
                 }
             } else {
                 alarmScheduler.cancelTaskAlarm(task.id)
