@@ -7,9 +7,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.taskcall.core.voice.BuddyVoiceState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,12 +90,22 @@ fun HomeScreen(
     onNavigateToTaskDetail: (Long) -> Unit,
     onNavigateToStats: () -> Unit,
     onNavigateToSchedule: () -> Unit,
+    externalOpenVoiceAssistant: Boolean = false,
+    externalInitialVoiceText: String? = null,
+    onVoiceAssistantConsumed: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
     var showVoiceAssistant by remember { mutableStateOf(false) }
     val context = LocalContext.current
+
+    androidx.compose.runtime.LaunchedEffect(externalOpenVoiceAssistant) {
+        if (externalOpenVoiceAssistant) {
+            showVoiceAssistant = true
+            onVoiceAssistantConsumed()
+        }
+    }
 
     val filteredTodayTasks = if (selectedCategoryFilter == null) {
         uiState.todayTasks
@@ -170,6 +182,15 @@ fun HomeScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+            }
+
+            // Enterprise Buddy Voice Hearing Sign & Dynamic Animation
+            if (uiState.buddyWakePhraseEnabled) {
+                item {
+                    EnterpriseBuddyHearingCard(
+                        onClick = { showVoiceAssistant = true }
+                    )
                 }
             }
 
@@ -367,6 +388,7 @@ fun HomeScreen(
 
         if (showVoiceAssistant) {
             VoiceAssistantSheet(
+                initialText = externalInitialVoiceText,
                 onDismiss = { showVoiceAssistant = false },
                 onConfirmTask = { task ->
                     viewModel.createVoiceTask(task)
@@ -632,6 +654,158 @@ fun StatusMetricPill(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
+        }
+    }
+}
+
+@Composable
+fun EnterpriseBuddyHearingCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isListening by BuddyVoiceState.isListening.collectAsStateWithLifecycle()
+    val isHearingSound by BuddyVoiceState.isHearingSound.collectAsStateWithLifecycle()
+    val lastHeardText by BuddyVoiceState.lastHeardText.collectAsStateWithLifecycle()
+
+    val infiniteTransition = rememberInfiniteTransition(label = "buddyHearingSign")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+
+    // Animated equalizers simulating acoustic hearing
+    val bar1 by infiniteTransition.animateFloat(
+        initialValue = 6f, targetValue = 22f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b1"
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        initialValue = 12f, targetValue = 30f,
+        animationSpec = infiniteRepeatable(tween(560, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b2"
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        initialValue = 8f, targetValue = 26f,
+        animationSpec = infiniteRepeatable(tween(380, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b3"
+    )
+    val bar4 by infiniteTransition.animateFloat(
+        initialValue = 14f, targetValue = 32f,
+        animationSpec = infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b4"
+    )
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        ),
+        border = BorderStroke(
+            1.dp,
+            Brush.horizontalGradient(
+                listOf(
+                    if (isHearingSound) Color(0xFF38BDF8) else Color(0xFF0284C7).copy(alpha = 0.55f),
+                    Color(0xFF38BDF8).copy(alpha = 0.15f)
+                )
+            )
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Animated Pulse & Mic Avatar
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .scale(if (isHearingSound) pulseScale else 1f)
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = if (isHearingSound) {
+                                listOf(Color(0xFF38BDF8), Color(0xFF0284C7).copy(alpha = 0.45f))
+                            } else {
+                                listOf(Color(0xFF0284C7), Color(0xFF0369A1).copy(alpha = 0.45f))
+                            }
+                        ),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = "Hearing Active",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            // Status Text and Equalizer Bars
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(
+                                color = if (isHearingSound) Color(0xFF38BDF8) else Color(0xFF10B981),
+                                shape = CircleShape
+                            )
+                    )
+                    Text(
+                        text = if (isHearingSound) "Hearing Sound..." else "Buddy Hearing Sign: Active",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isHearingSound) Color(0xFF38BDF8) else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = if (isHearingSound && lastHeardText.isNotBlank()) {
+                        "\"$lastHeardText\""
+                    } else {
+                        "Say \"Hey, Buddy!\" or tap to speak task"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1
+                )
+            }
+
+            // Real-time animated audio visualizer waves
+            Row(
+                modifier = Modifier.height(28.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(bar1, bar2, bar3, bar4).forEach { height ->
+                    Box(
+                        modifier = Modifier
+                            .width(3.5.dp)
+                            .height(if (isListening) height.dp else 4.dp)
+                            .background(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                                ),
+                                shape = RoundedCornerShape(2.dp)
+                            )
+                    )
+                }
+            }
         }
     }
 }
