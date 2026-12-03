@@ -51,7 +51,10 @@ val bottomNavItems = listOf(
 @Composable
 fun TaskCallNavGraph(
     navController: NavHostController,
-    startDestination: String = Screen.Home.route
+    startDestination: String = Screen.Home.route,
+    openVoiceAssistant: Boolean = false,
+    initialVoiceText: String? = null,
+    onVoiceAssistantConsumed: () -> Unit = {}
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -102,7 +105,10 @@ fun TaskCallNavGraph(
                         navController.navigate(Screen.TaskDetail.createRoute(taskId))
                     },
                     onNavigateToStats = { navController.navigate(Screen.Stats.route) },
-                    onNavigateToSchedule = { navController.navigate(Screen.Schedule.route) }
+                    onNavigateToSchedule = { navController.navigate(Screen.Schedule.route) },
+                    externalOpenVoiceAssistant = openVoiceAssistant,
+                    externalInitialVoiceText = initialVoiceText,
+                    onVoiceAssistantConsumed = onVoiceAssistantConsumed
                 )
             }
 
