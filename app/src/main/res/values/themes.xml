@@ -1,10 +1,15 @@
 <resources>
-    <style name="Theme.TaskCall" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.TaskCall" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#131316</item>
+        <item name="android:colorBackground">#131316</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="Theme.TaskCall.FullScreenReminder" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#131316</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
