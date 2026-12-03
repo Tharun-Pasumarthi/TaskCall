@@ -10,16 +10,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.taskcall.core.datastore.UserPreferencesRepository
 import com.taskcall.core.datastore.UserSettings
+import com.taskcall.core.voice.BuddyVoiceService
 import com.taskcall.navigation.Screen
 import com.taskcall.navigation.TaskCallNavGraph
 import com.taskcall.ui.theme.TaskCallTheme
 import com.taskcall.widget.WidgetPinHelper
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -38,16 +44,25 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var preferencesRepository: UserPreferencesRepository
 
+    private var triggerVoiceAssistant by mutableStateOf(false)
+    private var voiceInitialText by mutableStateOf<String?>(null)
+    private var currentIntent by mutableStateOf<Intent?>(null)
+
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
     private val requestAudioPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { isGranted ->
+        if (isGranted) {
+            startBuddyVoiceServiceIfEnabled()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        currentIntent = intent
 
         checkAndRequestNotificationPermission()
         checkAndRequestAudioPermission()
@@ -60,11 +75,23 @@ class MainActivity : ComponentActivity() {
             TaskCallTheme(appTheme = userSettings.theme) {
                 val navController = rememberNavController()
 
-                LaunchedEffect(intent) {
-                    handleIntent(intent, navController)
+                LaunchedEffect(currentIntent) {
+                    val incoming = currentIntent
+                    if (incoming != null) {
+                        handleIntent(incoming, navController)
+                        currentIntent = null
+                    }
                 }
 
-                TaskCallNavGraph(navController = navController)
+                TaskCallNavGraph(
+                    navController = navController,
+                    openVoiceAssistant = triggerVoiceAssistant,
+                    initialVoiceText = voiceInitialText,
+                    onVoiceAssistantConsumed = {
+                        triggerVoiceAssistant = false
+                        voiceInitialText = null
+                    }
+                )
             }
         }
     }
@@ -72,10 +99,21 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        currentIntent = intent
     }
 
     private fun handleIntent(intent: Intent?, navController: androidx.navigation.NavHostController) {
         if (intent == null) return
+
+        if (intent.action == ACTION_VOICE_ASSISTANT) {
+            voiceInitialText = intent.getStringExtra(EXTRA_VOICE_INITIAL_TEXT)
+            triggerVoiceAssistant = true
+            navController.navigate(Screen.Home.route) {
+                popUpTo(Screen.Home.route) { inclusive = false }
+                launchSingleTop = true
+            }
+            return
+        }
 
         // Support both direct Intent extras and Glance widget ActionParameters
         val glanceTaskId = intent.getLongExtra("taskId", -1L)
@@ -119,9 +157,20 @@ class MainActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.RECORD_AUDIO
-            ) != PackageManager.PERMISSION_GRANTED
+            ) == PackageManager.PERMISSION_GRANTED
         ) {
+            startBuddyVoiceServiceIfEnabled()
+        } else {
             requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun startBuddyVoiceServiceIfEnabled() {
+        lifecycleScope.launch {
+            val settings = preferencesRepository.userSettingsFlow.first()
+            if (settings.buddyWakePhraseEnabled) {
+                BuddyVoiceService.start(this@MainActivity)
+            }
         }
     }
 }
